@@ -18,7 +18,7 @@ OUT = ROOT / "out"
 sys.path.insert(0, str(ROOT / "tools"))
 TODAY = dt.datetime.now(ZoneInfo("America/Chicago")).date()
 MUSIC = ["funk", "synthwave", "strings", "marimba", "industrial", "lofi"]
-DO = {"gap": "Clear the jump", "bridge": "hold the bridge", "hump": "fly over the hill", "slalom": "weave the cones", "block": "dodge the barriers"}
+DO = {"gap": "clear the jump", "bridge": "hold the bridge", "hump": "fly over the hill", "slalom": "weave the cones", "block": "dodge the barriers"}
 TAGS = "#backhaul #trucking #truckdriver #cdl #browsergame"
 URL = "play.eldttraining.us"
 
