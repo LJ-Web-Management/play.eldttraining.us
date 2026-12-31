@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { SCHEMA } from "./schema.ts";
 
 type Pose = [number, number, number, number, number, number, number];
 interface RunRow {
@@ -215,12 +216,25 @@ export async function closeDay(now: number): Promise<void> {
 	console.log(`Yard ${yard} closed with ${results.length} saved runs`);
 }
 
+let ready: Promise<unknown> | undefined;
+/** Creates any missing tables, once per running copy of the Worker. Tries again after a failure. */
+async function ensureTables(): Promise<void> {
+	ready ??= env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+	try {
+		await ready;
+	} catch (error) {
+		ready = undefined;
+		throw error;
+	}
+}
+
 export default {
 	async fetch(request): Promise<Response> {
 		const { pathname } = new URL(request.url);
 		if (!pathname.startsWith("/api/")) {
 			return fail("Not found", 404);
 		}
+		await ensureTables();
 		if (request.method === "POST") {
 			return post(pathname, request, Date.now());
 		}
@@ -230,6 +244,7 @@ export default {
 		return fail("Method not allowed", 405);
 	},
 	async scheduled(controller): Promise<void> {
+		await ensureTables();
 		await closeDay(controller.scheduledTime);
 	},
 } satisfies ExportedHandler;

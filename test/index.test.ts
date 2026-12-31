@@ -1,6 +1,5 @@
-import { env, exports } from "cloudflare:workers";
-import { beforeAll, expect, it } from "vite-plus/test";
-import schema from "../migrations/0001_init.sql?raw";
+import { exports } from "cloudflare:workers";
+import { expect, it } from "vite-plus/test";
 import { checkRun, closeDay, yardOn } from "../src/index.ts";
 
 const base = "https://play.eldttraining.us/api/";
@@ -15,13 +14,10 @@ const send = async (n: number, path: string, body?: unknown): Promise<Response> 
 		body: body ? JSON.stringify(body) : undefined,
 	});
 
-beforeAll(async () => {
-	const sql = schema.replaceAll(/--.*$/gm, "");
-	for (const statement of sql.split(";")) {
-		if (statement.trim()) {
-			await env.DB.prepare(statement).run();
-		}
-	}
+it("creates its own tables on an empty database", async () => {
+	const response = await send(1, `board/${today}`);
+	expect(response.status).toBe(200);
+	expect(await response.json()).toEqual({ rows: [] });
 });
 
 it("saves only the best run, after joining, and never exposes emails", async () => {

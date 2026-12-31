@@ -16,10 +16,9 @@ Put the uuid in `cloudflare.config.ts`:
 DB: bindings.d1({ name: "backhaul", id: "7d28d20b-0dfe-4bfd-8273-1e2713c96562" }),
 ```
 
-Create the tables, then put the site online:
+The site creates its tables on first use. Put it online:
 
 ```sh
-cf d1 migrations apply 7d28d20b-0dfe-4bfd-8273-1e2713c96562
 cf deploy
 ```
 
