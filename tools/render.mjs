@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /* Films one of the daily videos.
    node tools/render.mjs <map|new|top10|win> [--yard 364] [--base https://play.eldttraining.us]
-     [--out out] [--fps 30] [--scale 1] [--from 0] [--to 99] [--music song.mp3] [--voice voice.mp3]
+     [--out out] [--fps 30] [--scale 1] [--from 0] [--to 99] [--hide 2,5] [--sound mix.wav] [--info 1]
    Needs ffmpeg, and: npm install --no-save playwright && npx playwright install chromium
-   top10 also writes <name>.script.txt, timed lines for a voiceover. */
+   --hide swaps the names at those places for "Mystery driver". Also writes <name>.json: length, landmarks and timed voice lines;
+   --info 1 writes only that. tools/daily.py runs all of this for the daily posts. */
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -24,7 +25,9 @@ const [w, h] = (kind === "new" || kind === "win" ? [1080, 1350] : [1080, 1920]).
 );
 
 const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
+const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const browser = await chromium.launch({
+	proxy: proxy ? { server: proxy, bypass: "127.0.0.1,localhost" } : undefined,
 	executablePath: process.env.CHROMIUM || undefined,
 	args: ["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
 });
@@ -37,12 +40,15 @@ if (process.env.THREE_FILE)
 	await page.route("**/three@*/**", (r) =>
 		r.fulfill({ path: process.env.THREE_FILE, contentType: "text/javascript" }),
 	);
-await page.goto(`${base}/?film&show=${kind}${yard ? `&yard=${yard}` : ""}`);
+await page.goto(
+	`${base}/?film&show=${kind}${yard ? `&yard=${yard}` : ""}${opt.hide ? `&hide=${opt.hide}` : ""}`,
+);
 await page.waitForFunction(() => window.__fly, null, { timeout: 90000 });
 const info = await page.evaluate(() => ({
 	error: __fly.error,
 	total: __fly.total,
 	marks: __fly.marks,
+	info: __fly.info,
 }));
 if (info.error) {
 	console.error(info.error);
@@ -52,46 +58,76 @@ const dir = opt.out || "out";
 mkdirSync(dir, { recursive: true });
 const name = `${dir}/${kind}${yard ? `-${yard}` : ""}`;
 
+const OPEN = "It's race day at Backhaul!";
+const CLOSE = "Play free, at play dot E L D T training dot U S!";
+const pick = (list, i) => list[i % list.length];
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const lines = [];
 if (kind === "top10") {
-	const pick = (list, i) => list[i % list.length];
-	const lines = info.marks.map((m, i) => {
+	const { runs, yard: seed } = info.info;
+	const n = runs.length;
+	lines.push([
+		0.3,
+		n > 1
+			? `${OPEN} Here are tonight's top ${n} runs!`
+			: n
+				? `${OPEN} One driver to beat tonight!`
+				: `${OPEN} Nobody has parked this one yet!`,
+	]);
+	info.marks.forEach((m, i) => {
 		const close = m.second && m.gap < 1;
-		if (m.spot === "finish")
-			return [
+		if (m.spot === "finish") {
+			if (n)
+				lines.push([
+					m.at,
+					`${m.first} backs it in! ${m.time.toFixed(2)} seconds!${m.second ? ` Just ${m.gap.toFixed(2)} ahead of ${m.second}!` : ""}`,
+					true,
+				]);
+			else lines.push([m.at - 2, "And that's how you park it! Number one is wide open!", true]);
+		} else if (!n)
+			lines.push([
 				m.at,
-				`${m.first} backs it in! ${m.time.toFixed(2)} seconds! ${m.first} wins the day${m.second ? `, just ${m.gap.toFixed(2)} ahead of ${m.second}` : ""}!`,
-			];
-		if (m.spot === "the yard")
-			return [m.at, `Into the yard! ${m.first} is here first, now swing it around and back it in!`];
-		const say = pick(
-			[
-				`They just hit ${m.spot}! ${m.first} is out front!`,
-				`${m.first} flies past ${m.spot} first!`,
-				`Here comes ${m.spot}, and it's ${m.first} leading!`,
-			],
-			i,
-		);
-		return [m.at, say + (close ? ` ${m.second} is right on the bumper!` : "")];
+				pick([`Over ${m.spot}!`, `Here comes ${m.spot}!`, `Watch out for ${m.spot}!`], i + seed),
+			]);
+		else if (m.spot === "the yard")
+			lines.push([m.at, `Into the yard! ${m.first} gets there first!`]);
+		else
+			lines.push([
+				m.at,
+				pick(
+					[
+						`They just passed ${m.spot}! ${m.first} is out front!`,
+						`${m.first} flies past ${m.spot} first!`,
+						`${cap(m.spot)}! ${m.first} is leading!`,
+					],
+					i + seed,
+				) + (close ? ` ${m.second} is right there!` : ""),
+			]);
 	});
-	const all = [
-		[0.3, "It's race day at Backhaul! Here are today's top ten runs!"],
-		...lines,
-		[info.total - 2.6, "Think you can beat that? Play dot E L D T training dot U S!"],
-	];
-	// drop lines that would talk over the one before
-	const kept = [];
-	for (const l of all) {
-		const last = kept.at(-1);
-		if (last && l[0] < last[0] + last[1].length / 17 && !/backs it in|Think you/.test(l[1]))
-			continue;
-		if (last && l[0] < last[0] + last[1].length / 17)
-			l[0] = Math.round((last[0] + last[1].length / 17) * 10) / 10;
-		kept.push(l);
+	if (n) lines.push([info.total - 5.4, `Think you can beat that? ${CLOSE}`, true]);
+}
+// about 15 characters a second: landmark calls that would talk over another line are dropped
+const kept = [];
+const free = () => (kept.length ? kept.at(-1)[0] + kept.at(-1)[1].length / 15 + 0.2 : 0);
+for (const l of lines) {
+	if (l[0] < free()) {
+		if (!l[2]) continue;
+		while (kept.length > 1 && !kept.at(-1)[2] && l[0] < free()) kept.pop();
+		l[0] = Math.max(l[0], free());
 	}
-	writeFileSync(
-		`${name}.script.txt`,
-		kept.map(([t, s]) => `${t.toFixed(1)}s  ${s}`).join("\n") + "\n",
-	);
+	kept.push(l);
+}
+writeFileSync(
+	`${name}.json`,
+	JSON.stringify(
+		{ total: info.total, ...info.info, say: kept.map(([t, s]) => [Math.round(t * 10) / 10, s]) },
+		null,
+		1,
+	),
+);
+if (opt.info) {
+	await browser.close();
+	process.exit(0);
 }
 
 const from = +(opt.from || 0);
@@ -109,18 +145,8 @@ const args = [
 	"-i",
 	"-",
 ];
-if (opt.music) args.push("-stream_loop", "-1", "-i", opt.music);
-if (opt.voice) args.push("-i", opt.voice);
-if (opt.music && opt.voice)
-	args.push(
-		"-filter_complex",
-		"[1:a]volume=0.18[m];[2:a]apad[v];[m][v]amix=inputs=2:duration=first:normalize=0[a]",
-		"-map",
-		"0:v",
-		"-map",
-		"[a]",
-	);
-else if (opt.music || opt.voice) args.push("-map", "0:v", "-map", "1:a");
+if (opt.sound)
+	args.push("-i", opt.sound, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k");
 args.push(
 	"-t",
 	String(to - from),

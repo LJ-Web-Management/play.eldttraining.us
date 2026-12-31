@@ -40,17 +40,15 @@ See the sign-ups: `cf d1 query 7d28d20b-0dfe-4bfd-8273-1e2713c96562 --sql "SELEC
 
 Preview any of them in a browser: `/?show=map`, `/?show=new`, `/?show=top10&yard=364`, `/?show=win&yard=364`.
 
-Save them as MP4 (needs ffmpeg):
+Make a day's two Instagram videos, with sound and captions, in `out/`:
 
 ```sh
-npm install --no-save playwright && npx playwright install chromium
-node tools/render.mjs map                 # morning reel, 9:16
-node tools/render.mjs new                 # morning post, 4:5
-node tools/render.mjs top10 --yard 364    # night reel, 9:16, plus timed voiceover lines
-node tools/render.mjs win --yard 364      # night post, 4:5
+python3 tools/daily.py morning     # map flyover, and "come try our new map"
+python3 tools/daily.py names       # tonight's names, to check before posting
+python3 tools/daily.py night       # top 10 with voiceover, and the #1 driver
 ```
 
-Add sound with `--music song.mp3` and `--voice voice.mp3`. Music is lowered under the voice.
+With nobody on the leaderboard, the night videos show the map and say #1 is open. `--hide 2,5` replaces the names at those places with "Mystery driver". The voice (Kokoro) and music are free, and nothing is licensed.
 
 ## Work on it
 

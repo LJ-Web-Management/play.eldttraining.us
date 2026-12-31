@@ -856,17 +856,20 @@ function ghost(rc,t){if(!rc||!rc.length||state==='menu'||state==='done'){G.a.vis
 let fly=null;
 const FC=['#ffd21f','#ff6b57','#4fb3ff','#8fe36b','#ff8fc4','#ff9a3a','#b99bff','#3fd6c4','#f7f7f2','#c98f55'];
 function startFly(kind,runs,n){
-  setDay(n);if(kind==='map'||kind==='new')runs=[{name:'',t:0,sub:L.sub,rec:L.par.rec}];if(kind==='win')runs=runs.slice(0,1);const good=runs.filter(r=>r.sub===L.sub&&r.rec?.length>20).slice(0,10);if(!good.length)return false;
+  setDay(n);
+  // nobody has a time yet: show the map being driven, with #1 up for grabs
+  runs=runs.filter(r=>r.sub===L.sub&&r.rec?.length>20);const info={yard:n,runs:runs.map(r=>({name:r.name,t:r.t})),bay:(L.kind==='dock'?'dock ':'bay ')+L.goal.num,spots:[...new Set(L.path.map(p=>L.tiles.get(p.join()).t))].filter(k=>SPOT[k])};if(kind==='top10'&&!runs.length)kind='open';if(kind==='win'&&!runs.length)kind='openwin';
+  if(['map','new','open','openwin'].includes(kind))runs=[{name:'',t:0,sub:L.sub,rec:L.par.rec}];if(kind==='win')runs=runs.slice(0,1);const good=runs.filter(r=>r.sub===L.sub&&r.rec?.length>20).slice(0,10);if(!good.length)return false;
   state='fly';document.body.classList.add('flying');me.a.visible=me.b.visible=G.a.visible=G.b.visible=false;goalFx.ar.visible=false;
-  const ol_={},el=document.createElement('div');el.id='fly';const h=document.createElement('h2');h.textContent={top10:'Top '+good.length,map:'New map',new:'Come try our new map!',win:'#1 '+good[0].name}[kind];el.className=kind;const sm=document.createElement('small');
-  sm.textContent=new Date(Date.UTC(2026,0,n)).toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+', yard '+n;if(kind==='win')sm.textContent=fmt(good[0].t);h.append(sm);if(kind!=='top10')ol_.hide=1;const ol=document.createElement('ol'),p=document.createElement('p');p.textContent='play.eldttraining.us';el.append(h,ol,p);if(ol_.hide)ol.style.display='none';document.body.append(el);
+  const ol_={},el=document.createElement('div');el.id='fly';const h=document.createElement('h2');h.textContent={top10:'Top '+good.length,map:'New map',new:'Come try our new map!',open:'#1 is wide open!',openwin:'#1 is still open!',win:'#1 '+good[0].name}[kind];el.className={openwin:'new',open:'map'}[kind]||kind;const sm=document.createElement('small');
+  sm.textContent=new Date(Date.UTC(2026,0,n)).toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+', yard '+n;if(kind==='win')sm.textContent=fmt(good[0].t);if(kind==='openwin')sm.textContent='Be the first to park it, yard '+n;h.append(sm);if(kind!=='top10')ol_.hide=1;const ol=document.createElement('ol'),p=document.createElement('p');p.textContent='play.eldttraining.us';el.append(h,ol,p);if(ol_.hide)ol.style.display='none';document.body.append(el);
   const rigs=good.map((r,i)=>{const solo=kind!=='top10',a=tractor(solo?'#e0402f':FC[i]),b=trailer(solo?'#f7f7f2':FC[i],solo);scene.add(a,b);const t=new THREE.Sprite(new THREE.SpriteMaterial({map:textTex(i+1,FC[i],'#17212b',128,128,100),depthTest:false}));t.scale.set(1.7,1.7,1);t.renderOrder=9;t.userData.off=solo;scene.add(t);
     const li=document.createElement('li');li.style.setProperty('--c',FC[i]);for(const[k,v]of[['b',i+1],['span',r.name],['i','']]){const x=document.createElement(k);x.textContent=v;x.style.fontStyle='normal';li.append(x)}ol.append(li);return{R:{a,b},t,li,rec:r.rec,time:r.t}});
-  const long=max(...rigs.map(r=>r.rec.length))/20,race=kind==='top10'?min(34,long):kind==='map'?min(14,long):8;fly={kind,rigs,h,long,sp:long/race,total:kind==='top10'?4+race+5:kind==='map'?3+race:8,race,lead:kind==='map'?2:4};fly.yi=max(0,good[0].rec.findIndex(p=>p[1]>-8&&p[1]<39&&abs(p[0])<34));fly.marks=kind==='top10'?marks():[];return true}
+  const long=max(...rigs.map(r=>r.rec.length))/20,ride=kind==='map'||kind==='open',race=kind==='top10'?min(34,long):ride?min(14,long):8;runs.open=kind==='open';if(kind==='open')kind='map';if(kind==='openwin')kind='new';fly={kind,rigs,h,long,sp:long/race,total:kind==='top10'?4+race+5:kind==='map'?(runs.open?5:3)+race:8,race,lead:kind==='map'?2:4};fly.info=info;fly.yi=max(0,good[0].rec.findIndex(p=>p[1]>-8&&p[1]<39&&abs(p[0])<34));fly.marks=kind==='top10'||kind==='map'?marks():[];return true}
 // who reached each landmark first, and when that happens in the video
 const SPOT={gap:'the jump',bridge:'the bridge',hump:'the hill',slalom:'the cones',block:'the barriers'};
 function marks(){
-  const at=f=>round((4+f/20/fly.sp)*10)/10,out=[],seen={};
+  const at=f=>round((fly.lead+f/20/fly.sp)*10)/10,out=[],seen={};
   for(const t of L.path.map(p=>L.tiles.get(p.join())).concat({t:'yard'})){const spot=t.t==='yard'?'the yard':SPOT[t.t];if(!spot)continue;
     const inside=p=>t.t==='yard'?p[1]>-13&&p[1]<39&&abs(p[0])<39:abs(p[0]-t.x*T)<H&&abs(p[1]-t.y*T)<H,order=fly.rigs.map(r=>({name:r.li.children[1].textContent,f:r.rec.findIndex(inside)})).filter(o=>o.f>=0).sort((a,b)=>a.f-b.f);
     if(order.length)out.push({at:at(order[0].f),spot:seen[spot]?spot+' again':spot,first:order[0].name,second:order[1]?.name||'',gap:order[1]?round((order[1].f-order[0].f)/2)/10:0});seen[spot]=1}
@@ -887,8 +890,8 @@ function flyFrame(T){
   for(const q of boats){q.g.position.y=SEA+sin((T+q.s)*1.4)*.22;q.g.rotation.z=sin((T+q.s)*1.1)*.09}
   if(still){fly.h.style.transform=`scale(${1+.045*sin(T*PI)}) rotate(${sin(T*PI/2)*1.6}deg)`;if(fly.kind==='win'){for(let i=0;i<PN;i++){const u=(T/4+i*.137)%1,k=i*2.399;D.position.set(bx+sin(k)*(3+i%9),14-u*15,bz+cos(k)*(3+i%9));D.rotation.set(u*20,k,u*13);D.scale.setScalar(.2);D.updateMatrix();pm.setMatrixAt(i,D.matrix);pm.setColorAt(i,C.set(FC[i%8]))}pm.instanceMatrix.needsUpdate=pm.instanceColor.needsUpdate=true}}else fly.h.style.opacity=max(1-ease((T-fly.lead+.6)/.8),out,fly.kind==='map'?ease((T-fly.total+2)/.8):0);ren.render(scene,cam)}
 async function flyFromLink(){let n,kind;try{const q=new URLSearchParams(location.search);kind=q.get('show');n=+q.get('yard')||TODAY}catch{}if(!['top10','map','new','win'].includes(kind))return;
-  const film=/[?&]film\b/.test(location.search);try{let runs=[];if(kind==='top10'||kind==='win')runs=(await(await fetch('/api/top10/'+n)).json()).runs;await document.fonts?.load('400 60px "Lilita One"').catch(()=>{});if(!startFly(kind,runs,n))throw 0}catch{window.__fly={error:'No saved runs for yard '+n};return}
-  window.__fly={total:fly.total,marks:fly.marks,frame:flyFrame};if(!film){const t0=performance.now();fly.live=()=>flyFrame(((performance.now()-t0)/1000)%fly.total)}else flyFrame(0)}
+  const film=/[?&]film\b/.test(location.search);try{let runs=[];if(kind==='top10'||kind==='win')runs=(await(await fetch('/api/top10/'+n)).json()).runs;const q=new URLSearchParams(location.search),hide=(q.get('hide')||'').split(',');runs.forEach(r=>{if(hide.includes(String(r.place)))r.name='Mystery driver'});await document.fonts?.load('400 60px "Lilita One"').catch(()=>{});if(!startFly(kind,runs,n))throw 0}catch{window.__fly={error:'No saved runs for yard '+n};return}
+  window.__fly={total:fly.total,marks:fly.marks,frame:flyFrame,info:fly.info};if(!film){const t0=performance.now();fly.live=()=>flyFrame(((performance.now()-t0)/1000)%fly.total)}else flyFrame(0)}
 
 /* frame */
 function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?66:50;cam.updateProjectionMatrix()}
