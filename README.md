@@ -13,13 +13,13 @@ cf d1 create --name backhaul          # copy the uuid it prints
 Put the uuid in `cloudflare.config.ts`:
 
 ```ts
-DB: bindings.d1({ name: "backhaul", id: "PASTE-UUID-HERE" }),
+DB: bindings.d1({ name: "backhaul", id: "7d28d20b-0dfe-4bfd-8273-1e2713c96562" }),
 ```
 
 Create the tables, then put the site online:
 
 ```sh
-cf d1 migrations apply PASTE-UUID-HERE
+cf d1 migrations apply 7d28d20b-0dfe-4bfd-8273-1e2713c96562
 cf deploy
 ```
 
@@ -35,7 +35,7 @@ cf deploy
 
 Replays outside the top spot are dropped after a week. `daily_top10` is kept.
 
-See the sign-ups: `cf d1 query PASTE-UUID-HERE --sql "SELECT name, email, created_at FROM players ORDER BY created_at DESC"`
+See the sign-ups: `cf d1 query 7d28d20b-0dfe-4bfd-8273-1e2713c96562 --sql "SELECT name, email, created_at FROM players ORDER BY created_at DESC"`
 
 ## Daily videos
 

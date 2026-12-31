@@ -17,7 +17,7 @@ export default defineConfig({
 			issues: { enabled: true },
 		},
 		env: {
-			DB: bindings.d1({ name: "backhaul" }),
+			DB: bindings.d1({ name: "backhaul", id: "7d28d20b-0dfe-4bfd-8273-1e2713c96562" }),
 		},
 	},
 });

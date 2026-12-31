@@ -1,13 +1,11 @@
--- One row per player. The id is a hash of a secret kept in the player's browser.
-CREATE TABLE players (
+CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Each player's best run on each yard. rec is the replay: 20 poses a second.
-CREATE TABLE runs (
+CREATE TABLE IF NOT EXISTS runs (
   yard INTEGER NOT NULL,
   player_id TEXT NOT NULL REFERENCES players (id),
   time_ms INTEGER NOT NULL,
@@ -16,10 +14,10 @@ CREATE TABLE runs (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (yard, player_id)
 );
-CREATE INDEX runs_by_time ON runs (yard, time_ms);
 
--- The final top 10 of each day, copied once the day is over so later runs can't change it.
-CREATE TABLE daily_top10 (
+CREATE INDEX IF NOT EXISTS runs_by_time ON runs (yard, time_ms);
+
+CREATE TABLE IF NOT EXISTS daily_top10 (
   yard INTEGER NOT NULL,
   place INTEGER NOT NULL,
   name TEXT NOT NULL,
